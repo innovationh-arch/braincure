@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>BRAIN CURE</title>
+
+<style>
+body{margin:0;background:#0b1020;color:#fff;font-family:system-ui;overflow:hidden}
+#ui{position:fixed;top:10px;left:10px;font-size:14px;z-index:10}
+#mult{display:none;color:#7df9ff;font-weight:bold}
+#game{width:100vw;height:100vh;position:relative;
+background:radial-gradient(circle,#2a2f5a,#0b1020)}
+.protein{position:absolute;border-radius:50%}
+.A{width:22px;height:22px;background:#f5c542}
+.T{width:26px;height:26px;background:#7b3fe4}
+
+.flash{position:absolute;width:20px;height:20px;border-radius:50%;
+background:radial-gradient(circle,#fff,#7df9ff,transparent);
+animation:flash .3s forwards;pointer-events:none}
+@keyframes flash{to{transform:scale(4);opacity:0}}
+
+@keyframes pulse{0%{filter:brightness(1)}
+50%{filter:brightness(1.15)}100%{filter:brightness(1)}}
+#game.pulse{animation:pulse 1.8s infinite}
+#game.fast{animation:pulse .8s infinite}
+#game.danger{box-shadow:inset 0 0 60px rgba(180,0,255,.6)}
+
+#overlay,#ending{
+position:fixed;inset:0;display:none;align-items:center;
+justify-content:center;z-index:100;text-align:center}
+
+#overlay{background:rgba(10,0,30,.85)}
+#overlay h1{font-size:42px}
+
+#ending{background:radial-gradient(circle,#fff,#b8f6ff);
+color:#0b1020;flex-direction:column}
+#ending h1{font-size:48px}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+Stage <span id="stage">1</span><br>
+T <span id="t">0</span><br>
+Score <span id="score">0</span>
+<div id="mult">SCORE ×2</div>
+</div>
+
+<div id="game" class="pulse"></div>
+
+<div id="overlay">
+  <div>
+    <h1>RULE CHANGE</h1>
+    <p>Injection destroys Protein T</p>
+  </div>
+</div>
+
+<div id="ending">
+  <h1>BRAIN CURE</h1>
+  <p>The brain has been healed.</p>
+</div>
+
+<script>
+const game=document.getElementById("game");
+const stageEl=document.getElementById("stage");
+const tEl=document.getElementById("t");
+const scoreEl=document.getElementById("score");
+const multEl=document.getElementById("mult");
+const overlay=document.getElementById("overlay");
+const ending=document.getElementById("ending");
+
+let stage=1,score=0,tCount=0,multi=1,running=true;
+let proteins=[];
+const start=Date.now();
+
+function currentStage(){
+  const t=Date.now()-start;
+  if(t<30000)return 1;
+  if(t<70000)return 2;
+  if(t<120000)return 3;
+  return 4;
+}
+
+function spawn(type){
+  if(!running)return;
+  const p=document.createElement("div");
+  p.className="protein "+type;
+  p.dataset.type=type;
+  p.dataset.hp=(type==="T" && stage===4)?1:(type==="T"?2:1);
+  p.dataset.birth=Date.now();
+  p.style.left=Math.random()*(innerWidth-30)+"px";
+  p.style.top=Math.random()*(innerHeight-30)+"px";
+  game.appendChild(p);
+  proteins.push(p);
+  if(type==="T"){tCount++;tEl.textContent=tCount;}
+}
+
+game.onclick=e=>{
+  if(!running)return;
+  const f=document.createElement("div");
+  f.className="flash";
+  f.style.left=e.clientX-10+"px";
+  f.style.top=e.clientY-10+"px";
+  game.appendChild(f);
+  setTimeout(()=>f.remove(),300);
+
+  const p=e.target;
+  if(!p.classList.contains("protein"))return;
+  p.dataset.hp--;
+  if(p.dataset.hp<=0){
+    if(p.dataset.type==="T"){tCount--;tEl.textContent=tCount;score+=3*multi;}
+    else score+=1*multi;
+    p.remove();
+    proteins=proteins.filter(x=>x!==p);
+    scoreEl.textContent=score;
+  }
+};
+
+setInterval(()=>{
+  stage=currentStage();
+  stageEl.textContent=stage;
+
+  if(stage===4 && multi===1){
+    multi=2;
+    multEl.style.display="block";
+    game.classList.add("fast");
+    overlay.style.display="flex";
+    setTimeout(()=>overlay.style.display="none",1800);
+    setTimeout(()=>{
+      if(running){running=false;ending.style.display="flex";}
+    },60000);
+  }
+},500);
+
+setInterval(()=>{
+  proteins.forEach(p=>{
+    if(p.dataset.type==="A" && Date.now()-p.dataset.birth>4000){
+      p.remove();
+      proteins=proteins.filter(x=>x!==p);
+      spawn("T");
+    }
+  });
+  if(tCount>=10)game.classList.add("danger");
+},500);
+
+setInterval(()=>spawn("A"),1000);
+setInterval(()=>{ if(stage>=2)spawn("T"); },8000);
+</script>
+
+</body>
+</html>
